@@ -9,21 +9,24 @@ statement
     | whileStmt
     | ifStmt
     | block
+    | breakStmt
     ;
 
 block : '{' statement* '}' ;
 
 declaration : type ID '=' expr ';' ;
 assignment  : ID '=' expr ';' ;
+breakStmt : 'break' ';' ;
 
 type : 'int' | 'float' | 'string' ;
 
 // Comandos nativos do domínio
 command
-    : 'personagem' '(' expr ',' expr ')' ';'                  # PersonagemCmd
-    | 'atacar' '(' expr ',' expr ',' expr ',' expr ')' ';'    # AtacarCmd
-    | 'curar' '(' expr ',' expr ')' ';'                       # CurarCmd
-    | 'log_batalha' '(' expr ',' expr ')' ';'                 # LogCmd
+    : 'character' '(' expr ',' expr ')' ';'                   # CharacterCmd
+    | 'player' '(' expr ')' ';'                               # PlayerCmd
+    | 'attack' '(' expr ',' expr ',' expr ',' expr ')' ';'    # AttackCmd
+    | 'heal' '(' expr ',' expr ')' ';'                        # HealCmd
+    | 'log_battle' '(' expr ',' expr ')' ';'                  # LogBattleCmd
     ;
 
 whileStmt : 'while' '(' expr ')' statement ;

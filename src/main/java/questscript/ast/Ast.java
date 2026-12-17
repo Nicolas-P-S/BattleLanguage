@@ -17,8 +17,9 @@ public final class Ast {
     public record Block(int line, int col, List<Stmt> statements) implements Stmt {}
     public record If(int line, int col, Expr cond, Stmt thenBranch, Stmt elseBranch) implements Stmt {} // else pode ser null
     public record While(int line, int col, Expr cond, Stmt body) implements Stmt {}
+    public record Break(int line, int col) implements Stmt {}
 
-    /** Comandos nativos do domínio (personagem, atacar, curar, log_batalha). */
+    /** Native domain commands (character, player, attack, heal, log_battle). */
     public sealed interface BattleCommand extends Stmt {
         /** Nome do comando como escrito no código-fonte. */
         String commandName();
@@ -26,20 +27,24 @@ public final class Ast {
         List<Expr> arguments();
     }
 
-    public record PersonagemCall(int line, int col, Expr name, Expr hp) implements BattleCommand {
-        public String commandName() { return "personagem"; }
+    public record CharacterCall(int line, int col, Expr name, Expr hp) implements BattleCommand {
+        public String commandName() { return "character"; }
         public List<Expr> arguments() { return List.of(name, hp); }
     }
-    public record AtacarCall(int line, int col, Expr attacker, Expr target, Expr baseDamage, Expr multiplier) implements BattleCommand {
-        public String commandName() { return "atacar"; }
+    public record PlayerCall(int line, int col, Expr name) implements BattleCommand {
+        public String commandName() { return "player"; }
+        public List<Expr> arguments() { return List.of(name); }
+    }
+    public record AttackCall(int line, int col, Expr attacker, Expr target, Expr baseDamage, Expr multiplier) implements BattleCommand {
+        public String commandName() { return "attack"; }
         public List<Expr> arguments() { return List.of(attacker, target, baseDamage, multiplier); }
     }
-    public record CurarCall(int line, int col, Expr target, Expr amount) implements BattleCommand {
-        public String commandName() { return "curar"; }
+    public record HealCall(int line, int col, Expr target, Expr amount) implements BattleCommand {
+        public String commandName() { return "heal"; }
         public List<Expr> arguments() { return List.of(target, amount); }
     }
     public record LogCall(int line, int col, Expr narration, Expr turn) implements BattleCommand {
-        public String commandName() { return "log_batalha"; }
+        public String commandName() { return "log_battle"; }
         public List<Expr> arguments() { return List.of(narration, turn); }
     }
 

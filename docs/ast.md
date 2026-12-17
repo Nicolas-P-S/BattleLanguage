@@ -32,12 +32,14 @@ Mudanças aqui exigem aviso e aprovação das 3 pessoas (via PR).
 | `Block` | `statements: List<Stmt>` | `{ ... }` |
 | `If` | `cond: Expr`, `thenBranch: Stmt`, `elseBranch: Stmt` | `elseBranch` é `null` se não houver else |
 | `While` | `cond: Expr`, `body: Stmt` | |
-| `PersonagemCall` * | `name: Expr`, `hp: Expr` | `personagem("Dragão", 150);` cria o personagem na tabela |
-| `AtacarCall` * | `attacker: Expr`, `target: Expr`, `baseDamage: Expr`, `multiplier: Expr` | |
-| `CurarCall` * | `target: Expr`, `amount: Expr` | |
+| `Break` | `-` | Só pode aparecer dentro de `while`. |
+| `CharacterCall` * | `name: Expr`, `hp: Expr` | `character("Dragon", 150);` cria o personagem na tabela |
+| `PlayerCall` * | `name: Expr` | `player("Hero");` marca personagem criado como jogador |
+| `AttackCall` * | `attacker: Expr`, `target: Expr`, `baseDamage: Expr`, `multiplier: Expr` | |
+| `HealCall` * | `target: Expr`, `amount: Expr` | |
 | `LogCall` * | `narration: Expr`, `turn: Expr` | |
 
-\* Os quatro comandos nativos implementam `BattleCommand` (também `sealed`), que expõe
+\* Os cinco comandos nativos implementam `BattleCommand` (também `sealed`), que expõe
 `commandName()` e `arguments()`. Isso permite validar assinaturas de forma genérica.
 
 ## Expressões (Expr)
@@ -50,7 +52,7 @@ Mudanças aqui exigem aviso e aprovação das 3 pessoas (via PR).
 | `FloatLit` | `value: double` | |
 | `StringLit` | `value: String` | sem as aspas, escapes (`\"` `\\` `\n` `\t`) já resolvidos |
 | `VarRef` | `name: String` | |
-| `CallExpr` | `name: String`, `args: List<Expr>` | função nativa em expressão, ex.: `vida("Dragão")` |
+| `CallExpr` | `name: String`, `args: List<Expr>` | função nativa em expressão, ex.: `health("Dragon")` |
 
 Parênteses não geram nó: `(a + b)` produz apenas o `BinaryOp` interno.
 
@@ -58,13 +60,19 @@ Parênteses não geram nó: `(a + b)` produz apenas o `BinaryOp` interno.
 
 | Comando | Argumentos esperados |
 |---------|----------------------|
-| `personagem` | `(string, int)` |
-| `atacar` | `(string, string, int, float)` |
-| `curar` | `(string, int)` |
-| `log_batalha` | `(string, int)` |
-| `vida` (função, usada em expressões) | `(string) -> int` |
+| `character` | `(string, int)` |
+| `player` | `(string)` |
+| `attack` | `(string, string, int, float)` |
+| `heal` | `(string, int)` |
+| `log_battle` | `(string, int)` |
+| `health` (função, usada em expressões) | `(string) -> int` |
 
-## Regras de tipo (implementadas em `semantic/TypeRules.java`)
+`player(name)` designa um personagem existente como o jogador; deve ser usado uma vez
+por execução. Ao chegar a 0 HP, o jogador encerra a execução com game over. A cura não ultrapassa
+o HP inicial, e o dano de `base_damage * multiplier` é arredondado para o inteiro
+mais próximo antes de ser aplicado ao HP.
+
+## Regras de tipo (implementadas em `src/main/java/questscript/semantic/TypeRules.java`)
 
 - `int op int` -> `int` (inclusive `/`, que é **divisão inteira**: o interpretador deve fazer o mesmo);
   qualquer operação aritmética com `float` -> `float`. `%` só entre `int`.
@@ -105,7 +113,7 @@ VarDecl(varType=INT, name=dano,
 
 - [x] Não existe `bool`: usa-se `int` 0/1.
 - [x] `int / int` é divisão inteira (resultado `int`).
-- [x] `atacar`/`curar`/`vida` aceitam variável `string` como nome; só nomes literais são conferidos na análise (o resto, na execução).
-- [x] Personagens são criados pelo comando `personagem(nome, hp)`; o HP é lido com `vida(nome)`.
-- [x] Variável e função não conflitam: `vida(...)` é sempre uma chamada; `int vida = 1;` é permitido.
+- [x] `attack`/`heal`/`health` aceitam variável `string` como nome; só nomes literais são conferidos na análise (o resto, na execução).
+- [x] Personagens são criados pelo comando `character(name, hp)`; `player(name)` designa o jogador; o HP é lido com `health(name)`.
+- [x] Variável e função não conflitam: `health(...)` é sempre uma chamada; `int health = 1;` é permitido.
 - [x] Declaração sem chaves (`while (c) int x = 1;`) fica no escopo do próprio `if`/`while`.

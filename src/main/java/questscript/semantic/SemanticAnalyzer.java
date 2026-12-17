@@ -22,7 +22,7 @@ import questscript.errors.CompileError;
  * Percorre a AST (a mesma produzida pelo parser) verificando:
  * - Escopo: variáveis não declaradas, redeclaração no mesmo escopo, visibilidade por bloco;
  * - Tipos: expressões, atribuições e condições de if/while;
- * - Comandos de batalha e função vida: quantidade e tipo dos argumentos;
+ * - Comandos de batalha e função health: quantidade e tipo dos argumentos;
  * - Regras do domínio: personagem usado sem ter sido criado, dano/cura negativos,
  *   ataque contra si mesmo, divisão por zero literal.
  *
@@ -37,20 +37,25 @@ public class SemanticAnalyzer {
 
     /** Assinaturas dos comandos de batalha. Um int é aceito onde se espera float (promoção). */
     private static final Map<String, List<Parameter>> SIGNATURES = Map.of(
-            "personagem", List.of(new Parameter("nome", STRING), new Parameter("hp", INT)),
-            "atacar", List.of(new Parameter("atacante", STRING), new Parameter("alvo", STRING),
-                    new Parameter("dano_base", INT), new Parameter("multiplicador", FLOAT)),
-            "curar", List.of(new Parameter("alvo", STRING), new Parameter("quantidade", INT)),
-            "log_batalha", List.of(new Parameter("narracao", STRING), new Parameter("turno", INT)));
+            "character", List.of(new Parameter("name", STRING), new Parameter("hp", INT)),
+            "player", List.of(new Parameter("name", STRING)),
+            "attack", List.of(new Parameter("attacker", STRING), new Parameter("target", STRING),
+                    new Parameter("base_damage", INT), new Parameter("multiplier", FLOAT)),
+            "heal", List.of(new Parameter("target", STRING), new Parameter("amount", INT)),
+            "log_battle", List.of(new Parameter("narration", STRING), new Parameter("turn", INT)));
 
     private SymbolTable table;
     private List<CompileError> errors;
     private Set<String> createdCharacters;
+    private boolean playerDeclared;
+    private int loopDepth;
 
     public List<CompileError> analyze(Program program) {
         table = new SymbolTable();
         errors = new ArrayList<>();
         createdCharacters = new HashSet<>();
+        playerDeclared = false;
+        loopDepth = 0;
         for (Stmt stmt : program.statements()) {
             check(stmt);
         }
@@ -75,7 +80,14 @@ public class SemanticAnalyzer {
             }
             case While w -> {
                 checkCondition(w.cond(), "while");
+                loopDepth++;
                 checkBody(w.body());
+                loopDepth--;
+            }
+            case Break b -> {
+                if (loopDepth == 0) {
+                    error(b, "break só pode ser usado dentro de um while");
+                }
             }
             case BattleCommand c -> checkBattleCommand(c);
         }
@@ -147,40 +159,47 @@ public class SemanticAnalyzer {
         }
 
         switch (c) {
-            case PersonagemCall p -> {
+            case CharacterCall p -> {
                 stringLiteral(p.name()).ifPresent(createdCharacters::add);
                 constant(p.hp()).filter(hp -> hp <= 0).ifPresent(hp ->
-                        error(c, "personagem: o hp inicial deve ser maior que zero"));
+                        error(c, "character: o hp inicial deve ser maior que zero"));
             }
-            case AtacarCall a -> {
+            case PlayerCall p -> {
+                requireCreated(p.name(), c);
+                if (playerDeclared) {
+                    error(c, "player: somente um personagem pode ser marcado como jogador");
+                }
+                playerDeclared = true;
+            }
+            case AttackCall a -> {
                 requireCreated(a.attacker(), c);
                 requireCreated(a.target(), c);
                 Optional<String> attacker = stringLiteral(a.attacker());
                 if (attacker.isPresent() && attacker.equals(stringLiteral(a.target()))) {
-                    error(c, "atacar: '%s' não pode atacar a si mesmo", attacker.get());
+                    error(c, "attack: '%s' não pode atacar a si mesmo", attacker.get());
                 }
                 constant(a.baseDamage()).filter(v -> v < 0).ifPresent(v ->
-                        error(c, "atacar: dano_base não pode ser negativo (use curar para restaurar HP)"));
+                        error(c, "attack: base_damage não pode ser negativo (use heal para restaurar HP)"));
                 constant(a.multiplier()).filter(v -> v < 0).ifPresent(v ->
-                        error(c, "atacar: multiplicador não pode ser negativo"));
+                        error(c, "attack: multiplier não pode ser negativo"));
             }
-            case CurarCall h -> {
+            case HealCall h -> {
                 requireCreated(h.target(), c);
                 constant(h.amount()).filter(v -> v < 0).ifPresent(v ->
-                        error(c, "curar: quantidade não pode ser negativa (use atacar para causar dano)"));
+                        error(c, "heal: amount não pode ser negativa (use attack para causar dano)"));
             }
             case LogCall l -> constant(l.turn()).filter(v -> v < 0).ifPresent(v ->
-                    error(c, "log_batalha: o turno não pode ser negativo"));
+                    error(c, "log_battle: turn cannot be negative"));
         }
     }
 
     /**
-     * Se o nome do personagem for um literal, ele precisa ter sido criado antes com personagem(...).
+     * Se o nome do personagem for um literal, ele precisa ter sido criado antes com character(...).
      * Nomes vindos de variáveis só podem ser conferidos em tempo de execução.
      */
     private void requireCreated(Expr name, BattleCommand c) {
         stringLiteral(name).filter(n -> !createdCharacters.contains(n)).ifPresent(n ->
-                error(c, "%s: personagem \"%s\" não foi criado (use personagem(\"%s\", hp) antes)",
+                error(c, "%s: personagem \"%s\" não foi criado (use character(\"%s\", hp) antes)",
                         c.commandName(), n, n));
     }
 
@@ -233,24 +252,24 @@ public class SemanticAnalyzer {
         return r;
     }
 
-    /** A única função nativa é vida(personagem) -> int (HP atual). */
+    /** A única função nativa é health(character) -> int (HP atual). */
     private Type typeOfCall(CallExpr c) {
         List<Type> argTypes = c.args().stream().map(this::typeOf).toList();
 
-        if (!c.name().equals("vida")) {
-            error(c, "função '%s' não existe (a única função nativa é vida)", c.name());
+        if (!c.name().equals("health")) {
+            error(c, "função '%s' não existe (a única função nativa é health)", c.name());
             return ERROR;
         }
         if (argTypes.size() != 1) {
-            error(c, "vida espera 1 argumento, mas recebeu %d", argTypes.size());
+            error(c, "health espera 1 argumento, mas recebeu %d", argTypes.size());
             return ERROR;
         }
         Type t = argTypes.get(0);
         if (t != STRING && t != ERROR) {
-            error(c, "vida: argumento 1 (personagem) deve ser string, mas recebeu %s", t);
+            error(c, "health: argumento 1 (character) deve ser string, mas recebeu %s", t);
         }
         stringLiteral(c.args().get(0)).filter(n -> !createdCharacters.contains(n)).ifPresent(n ->
-                error(c, "vida: personagem \"%s\" não foi criado", n));
+                error(c, "health: personagem \"%s\" não foi criado", n));
         return INT;
     }
 

@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import questscript.ast.Ast.*;
 import questscript.ast.Type;
 import questscript.errors.CompileError;
+import questscript.parser.Frontend;
 
 /**
  * Testes da análise semântica. As ASTs são montadas à mão (linha = 1 quando não importa),
@@ -27,8 +28,8 @@ class SemanticAnalyzerTest {
     private static Expr op(Expr a, String op, Expr b) { return op(a, op, b, 1); }
     private static Expr op(Expr a, String op, Expr b, int line) { return new BinaryOp(line, 1, op, a, b); }
     private static Expr neg(Expr e, int line) { return new UnaryOp(line, 1, "-", e); }
-    private static Expr vida(Expr who) { return vida(who, 1); }
-    private static Expr vida(Expr who, int line) { return new CallExpr(line, 1, "vida", List.of(who)); }
+    private static Expr health(Expr who) { return health(who, 1); }
+    private static Expr health(Expr who, int line) { return new CallExpr(line, 1, "health", List.of(who)); }
 
     private static Stmt decl(Type t, String name, Expr value) { return decl(t, name, value, 1); }
     private static Stmt decl(Type t, String name, Expr value, int line) { return new VarDecl(line, 1, t, name, value); }
@@ -37,9 +38,9 @@ class SemanticAnalyzerTest {
     private static Block block(Stmt... stmts) { return new Block(1, 1, List.of(stmts)); }
     private static Stmt ifStmt(Expr cond, Stmt then, Stmt otherwise, int line) { return new If(line, 1, cond, then, otherwise); }
     private static Stmt whileStmt(Expr cond, Stmt body, int line) { return new While(line, 1, cond, body); }
-    private static Stmt character(String name, int hp) { return new PersonagemCall(1, 1, s(name), i(hp)); }
-    private static Stmt attack(Expr a, Expr t, Expr dmg, Expr mult, int line) { return new AtacarCall(line, 1, a, t, dmg, mult); }
-    private static Stmt heal(Expr target, Expr amount, int line) { return new CurarCall(line, 1, target, amount); }
+    private static Stmt character(String name, int hp) { return new CharacterCall(1, 1, s(name), i(hp)); }
+    private static Stmt attack(Expr a, Expr t, Expr dmg, Expr mult, int line) { return new AttackCall(line, 1, a, t, dmg, mult); }
+    private static Stmt heal(Expr target, Expr amount, int line) { return new HealCall(line, 1, target, amount); }
     private static Stmt log(Expr text, Expr turn, int line) { return new LogCall(line, 1, text, turn); }
 
     private static List<CompileError> analyze(Stmt... stmts) {
@@ -65,37 +66,37 @@ class SemanticAnalyzerTest {
     @Test
     void validFullEncounter() {
         /*
-         * personagem("Guerreiro", 120);
-         * personagem("Dragao", 300);
-         * string heroi = "Guerreiro";
-         * int dano = 15;
+         * character("Warrior", 120);
+         * character("Dragon", 300);
+         * string hero = "Warrior";
+         * int damage = 15;
          * float crit = 1.5;
-         * int turno = 1;
-         * while (vida("Dragao") > 0 && vida("Guerreiro") > 0) {
-         *     if (turno % 3 == 0) { atacar(heroi, "Dragao", dano, crit * 2); }
-         *     else { atacar(heroi, "Dragao", dano, 1); }      // int promovido a float
-         *     if (vida("Guerreiro") < 50) { curar("Guerreiro", 30); }
-         *     log_batalha(heroi + " ataca!", turno);
-         *     turno = turno + 1;
+         * int turn = 1;
+         * while (health("Dragon") > 0 && health("Warrior") > 0) {
+         *     if (turn % 3 == 0) { attack(hero, "Dragon", damage, crit * 2); }
+         *     else { attack(hero, "Dragon", damage, 1); }      // int promoted to float
+         *     if (health("Warrior") < 50) { heal("Warrior", 30); }
+         *     log_battle(hero + " attacks!", turn);
+         *     turn = turn + 1;
          * }
          */
         var errors = analyze(
-                character("Guerreiro", 120),
-                character("Dragao", 300),
-                decl(Type.STRING, "heroi", s("Guerreiro")),
-                decl(Type.INT, "dano", i(15)),
+                 character("Warrior", 120),
+                 character("Dragon", 300),
+                 decl(Type.STRING, "hero", s("Warrior")),
+                 decl(Type.INT, "damage", i(15)),
                 decl(Type.FLOAT, "crit", f(1.5)),
-                decl(Type.INT, "turno", i(1)),
+                 decl(Type.INT, "turn", i(1)),
                 whileStmt(
-                        op(op(vida(s("Dragao")), ">", i(0)), "&&", op(vida(s("Guerreiro")), ">", i(0))),
+                        op(op(health(s("Dragon")), ">", i(0)), "&&", op(health(s("Warrior")), ">", i(0))),
                         block(
-                                ifStmt(op(op(v("turno"), "%", i(3)), "==", i(0)),
-                                        block(attack(v("heroi"), s("Dragao"), v("dano"), op(v("crit"), "*", i(2)), 1)),
-                                        block(attack(v("heroi"), s("Dragao"), v("dano"), i(1), 1)), 1),
-                                ifStmt(op(vida(s("Guerreiro")), "<", i(50)),
-                                        block(heal(s("Guerreiro"), i(30), 1)), null, 1),
-                                log(op(v("heroi"), "+", s(" ataca!")), v("turno"), 1),
-                                assign("turno", op(v("turno"), "+", i(1)))),
+                                ifStmt(op(op(v("turn"), "%", i(3)), "==", i(0)),
+                                        block(attack(v("hero"), s("Dragon"), v("damage"), op(v("crit"), "*", i(2)), 1)),
+                                        block(attack(v("hero"), s("Dragon"), v("damage"), i(1), 1)), 1),
+                                ifStmt(op(health(s("Warrior")), "<", i(50)),
+                                        block(heal(s("Warrior"), i(30), 1)), null, 1),
+                                log(op(v("hero"), "+", s(" attacks!")), v("turn"), 1),
+                                assign("turn", op(v("turn"), "+", i(1)))),
                         1));
         assertNoErrors(errors);
     }
@@ -214,6 +215,19 @@ class SemanticAnalyzerTest {
     }
 
     @Test
+    void breakOutsideWhileIsError() {
+        var program = Frontend.parse("break;");
+        var errors = new SemanticAnalyzer().analyze(program);
+        assertOneError(errors, 1, "break", "while");
+    }
+
+    @Test
+    void breakInsideWhileIsValid() {
+        var program = Frontend.parse("while (1) { break; }");
+        assertEquals(List.of(), new SemanticAnalyzer().analyze(program));
+    }
+
+    @Test
     void ifConditionMustBeInt() {
         var errors = analyze(ifStmt(new FloatLit(2, 1, 1.0), block(), null, 2));
         assertOneError(errors, 2, "if", "float");
@@ -247,24 +261,24 @@ class SemanticAnalyzerTest {
         assertEquals(List.of(2, 5, 9), errors.stream().map(CompileError::line).toList());
     }
 
-    // ------------------------------------------------------------ comandos de batalha e vida()
+    // ------------------------------------------------------------ comandos de batalha e health()
 
     @Test
     void healWithStringAmountIsError() {
-        // personagem("Mago", 80);   linha 8: curar("Mago", "muito");
-        var errors = analyze(character("Mago", 80), heal(s("Mago"), s("muito"), 8));
-        assertOneError(errors, 8, "curar", "argumento 2", "quantidade", "deve ser int", "recebeu string");
+        // character("Mage", 80);   linha 8: heal("Mage", "a lot");
+        var errors = analyze(character("Mage", 80), heal(s("Mage"), s("a lot"), 8));
+        assertOneError(errors, 8, "heal", "argumento 2", "amount", "deve ser int", "recebeu string");
     }
 
     @Test
     void attackWithWrongArgumentTypes() {
-        // atacar("Guerreiro", "Dragao", 1.5, "forte");   -> dano_base e multiplicador errados
+        // attack("Warrior", "Dragon", 1.5, "strong");   -> base_damage e multiplier errados
         var errors = analyze(
-                character("Guerreiro", 100), character("Dragao", 300),
-                attack(s("Guerreiro"), s("Dragao"), f(1.5), s("forte"), 4));
+                character("Warrior", 100), character("Dragon", 300),
+                attack(s("Warrior"), s("Dragon"), f(1.5), s("strong"), 4));
         assertEquals(2, errors.size(), () -> errors.toString());
-        assertTrue(errors.get(0).getMessage().contains("dano_base"));
-        assertTrue(errors.get(1).getMessage().contains("multiplicador"));
+        assertTrue(errors.get(0).getMessage().contains("base_damage"));
+        assertTrue(errors.get(1).getMessage().contains("multiplier"));
     }
 
     @Test
@@ -275,21 +289,21 @@ class SemanticAnalyzerTest {
 
     @Test
     void characterMustBeCreatedBeforeUse() {
-        // linha 2: atacar("Heroi", "Fantasma", 10, 1.0);   (Fantasma nunca foi criado)
-        var errors = analyze(character("Heroi", 100), attack(s("Heroi"), s("Fantasma"), i(10), f(1.0), 2));
-        assertOneError(errors, 2, "\"Fantasma\"", "não foi criado");
+        // linha 2: attack("Hero", "Ghost", 10, 1.0);   (Ghost nunca foi criado)
+        var errors = analyze(character("Hero", 100), attack(s("Hero"), s("Ghost"), i(10), f(1.0), 2));
+        assertOneError(errors, 2, "\"Ghost\"", "não foi criado");
     }
 
     @Test
-    void vidaOfUncreatedCharacter() {
-        var errors = analyze(whileStmt(op(vida(s("Chefe"), 3), ">", i(0)), block(), 3));
-        assertOneError(errors, 3, "vida", "\"Chefe\"");
+    void healthOfUncreatedCharacter() {
+        var errors = analyze(whileStmt(op(health(s("Boss"), 3), ">", i(0)), block(), 3));
+        assertOneError(errors, 3, "health", "\"Boss\"");
     }
 
     @Test
-    void vidaNeedsStringArgument() {
-        var errors = analyze(decl(Type.INT, "h", vida(i(5), 2), 2));
-        assertOneError(errors, 2, "vida", "deve ser string", "recebeu int");
+    void healthNeedsStringArgument() {
+        var errors = analyze(decl(Type.INT, "h", health(i(5), 2), 2));
+        assertOneError(errors, 2, "health", "deve ser string", "recebeu int");
     }
 
     @Test
@@ -299,9 +313,9 @@ class SemanticAnalyzerTest {
     }
 
     @Test
-    void vidaWithWrongNumberOfArguments() {
-        var errors = analyze(decl(Type.INT, "h", new CallExpr(2, 1, "vida", List.of()), 2));
-        assertOneError(errors, 2, "vida", "1 argumento");
+    void healthWithWrongNumberOfArguments() {
+        var errors = analyze(decl(Type.INT, "h", new CallExpr(2, 1, "health", List.of()), 2));
+        assertOneError(errors, 2, "health", "1 argumento");
     }
 
     @Test
@@ -321,23 +335,23 @@ class SemanticAnalyzerTest {
 
     @Test
     void zeroHpCharacterIsError() {
-        var errors = analyze(new PersonagemCall(1, 1, s("Fantasma"), i(0)));
+        var errors = analyze(new CharacterCall(1, 1, s("Ghost"), i(0)));
         assertOneError(errors, 1, "hp inicial");
     }
 
     @Test
     void characterNameViaVariableIsAccepted() {
-        // string alvo = "Orc";  personagem(alvo, 50);  curar(alvo, 10);   (conferido só em execução)
+        // string target = "Orc";  character(target, 50);  heal(target, 10);   (conferido só em execução)
         var errors = analyze(
-                decl(Type.STRING, "alvo", s("Orc")),
-                new PersonagemCall(1, 1, v("alvo"), i(50)),
-                heal(v("alvo"), i(10), 1));
+                decl(Type.STRING, "target", s("Orc")),
+                new CharacterCall(1, 1, v("target"), i(50)),
+                heal(v("target"), i(10), 1));
         assertNoErrors(errors);
     }
 
     @Test
     void logBattleWithStringTurn() {
         var errors = analyze(log(s("Início"), s("um"), 2));
-        assertOneError(errors, 2, "log_batalha", "turno", "int");
+        assertOneError(errors, 2, "log_battle", "turn", "int");
     }
 }
