@@ -16,12 +16,14 @@ class ParserTest {
         "int hp = 100;",
         "float crit = 1.5;",
         "string nome = \"Guerreiro\";",
-        "personagem(\"Dragão\", 150);",
-        "atacar(\"A\", \"B\", 15, 1.5);",
-        "curar(\"Mago\", 20);",
-        "log_batalha(\"Golpe!\", 1);",
-        "while (vida(\"Dragão\") > 0) { turno = turno + 1; }",
-        "if (hp < 40) curar(\"Mago\", 30); else hp = 0;",
+        "character(\"Dragon\", 150);",
+        "player(\"Dragon\");",
+        "attack(\"A\", \"B\", 15, 1.5);",
+        "heal(\"Mage\", 20);",
+        "log_battle(\"Hit!\", 1);",
+        "while (health(\"Dragon\") > 0) { turn = turn + 1; }",
+        "while (1) { break; }",
+        "if (hp < 40) heal(\"Mage\", 30); else hp = 0;",
         "int x = -(3 + 4) * 2;",
         "int a = 1; // comentário sem quebra de linha no fim",
         ""
@@ -35,7 +37,11 @@ class ParserTest {
         "int hp = 100",                  // falta ;
         "int hp = ;",
         "while (hp > 0 { }",
-        "atacar(\"A\", \"B\", 15);",     // poucos argumentos
+        "attack(\"A\", \"B\", 15);",     // poucos argumentos
+        "personagem(\"A\", 10);",       // comando antigo
+        "atacar(\"A\", \"B\", 1, 1.5);", // comando antigo
+        "curar(\"A\", 1);",             // comando antigo
+        "log_batalha(\"evento\", 1);",  // comando antigo
         "int = 5;",
         "string s = \"sem fechar;",
         "if hp > 0 { }",

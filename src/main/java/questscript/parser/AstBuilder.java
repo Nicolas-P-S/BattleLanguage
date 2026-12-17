@@ -37,6 +37,10 @@ public final class AstBuilder extends QuestScriptBaseVisitor<Object> {
         return new Assign(line(c), col(c), c.ID().getText(), expr(c.expr()));
     }
 
+    @Override public Object visitBreakStmt(QuestScriptParser.BreakStmtContext c) {
+        return new Break(line(c), col(c));
+    }
+
     @Override public Object visitWhileStmt(QuestScriptParser.WhileStmtContext c) {
         return new While(line(c), col(c), expr(c.expr()), stmt(c.statement()));
     }
@@ -46,22 +50,26 @@ public final class AstBuilder extends QuestScriptBaseVisitor<Object> {
         return new If(line(c), col(c), expr(c.expr()), stmt(s.get(0)), s.size() > 1 ? stmt(s.get(1)) : null);
     }
 
-    @Override public Object visitPersonagemCmd(QuestScriptParser.PersonagemCmdContext c) {
+    @Override public Object visitCharacterCmd(QuestScriptParser.CharacterCmdContext c) {
         var e = exprs(c.expr());
-        return new PersonagemCall(line(c), col(c), e.get(0), e.get(1));
+        return new CharacterCall(line(c), col(c), e.get(0), e.get(1));
     }
 
-    @Override public Object visitAtacarCmd(QuestScriptParser.AtacarCmdContext c) {
-        var e = exprs(c.expr());
-        return new AtacarCall(line(c), col(c), e.get(0), e.get(1), e.get(2), e.get(3));
+    @Override public Object visitPlayerCmd(QuestScriptParser.PlayerCmdContext c) {
+        return new PlayerCall(line(c), col(c), expr(c.expr()));
     }
 
-    @Override public Object visitCurarCmd(QuestScriptParser.CurarCmdContext c) {
+    @Override public Object visitAttackCmd(QuestScriptParser.AttackCmdContext c) {
         var e = exprs(c.expr());
-        return new CurarCall(line(c), col(c), e.get(0), e.get(1));
+        return new AttackCall(line(c), col(c), e.get(0), e.get(1), e.get(2), e.get(3));
     }
 
-    @Override public Object visitLogCmd(QuestScriptParser.LogCmdContext c) {
+    @Override public Object visitHealCmd(QuestScriptParser.HealCmdContext c) {
+        var e = exprs(c.expr());
+        return new HealCall(line(c), col(c), e.get(0), e.get(1));
+    }
+
+    @Override public Object visitLogBattleCmd(QuestScriptParser.LogBattleCmdContext c) {
         var e = exprs(c.expr());
         return new LogCall(line(c), col(c), e.get(0), e.get(1));
     }

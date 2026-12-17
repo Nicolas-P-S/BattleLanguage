@@ -28,7 +28,7 @@ class ParserSemanticIntegrationTest {
 
     @Test
     void simpleBattleExampleHasNoErrors() throws IOException {
-        assertEquals(List.of(), analyzeFile("examples/simples_battle.qs"));
+        assertEquals(List.of(), analyzeFile("examples/simple_battle.qs"));
     }
 
     @Test
@@ -41,7 +41,7 @@ class ParserSemanticIntegrationTest {
         var errors = analyzeFile("examples/type_error.qs");
         assertEquals(1, errors.size(), () -> "veio: " + errors);
         assertEquals(3, errors.get(0).line());
-        assertTrue(errors.get(0).getMessage().contains("curar"));
+        assertTrue(errors.get(0).getMessage().contains("heal"));
         assertTrue(errors.get(0).getMessage().contains("deve ser int"));
     }
 
@@ -63,7 +63,7 @@ class ParserSemanticIntegrationTest {
 
     @Test
     void characterUsedBeforeCreation() {
-        var errors = analyze("curar(\"Mago\", 10);");
+        var errors = analyze("heal(\"Mage\", 10);");
         assertEquals(1, errors.size());
         assertTrue(errors.get(0).getMessage().contains("não foi criado"));
     }
@@ -90,8 +90,22 @@ class ParserSemanticIntegrationTest {
     }
 
     @Test
-    void vidaIsTypedAsInt() {
-        assertEquals(List.of(), analyze("personagem(\"Dragão\", 150); int h = vida(\"Dragão\");"));
+    void healthIsTypedAsInt() {
+        assertEquals(List.of(), analyze("character(\"Dragon\", 150); int h = health(\"Dragon\");"));
+    }
+
+    @Test
+    void playerMustReferToPreviouslyCreatedCharacter() {
+        var errors = analyze("player(\"Hero\");");
+        assertEquals(1, errors.size());
+        assertTrue(errors.get(0).getMessage().contains("não foi criado"));
+    }
+
+    @Test
+    void onlyOnePlayerCanBeDeclared() {
+        var errors = analyze("character(\"Hero\", 100); player(\"Hero\"); player(\"Hero\");");
+        assertEquals(1, errors.size());
+        assertTrue(errors.get(0).getMessage().contains("somente um personagem"));
     }
 
     @Test
@@ -99,5 +113,13 @@ class ParserSemanticIntegrationTest {
         var errors = analyze("int h = mana(\"Mago\");");
         assertEquals(1, errors.size());
         assertTrue(errors.get(0).getMessage().contains("mana"));
+    }
+
+    @Test
+    void oldPortugueseHealthFunctionIsRejected() {
+        var errors = analyze("character(\"Mage\", 80); int h = vida(\"Mage\");");
+        assertEquals(1, errors.size());
+        assertTrue(errors.get(0).getMessage().contains("vida"));
+        assertTrue(errors.get(0).getMessage().contains("não existe"));
     }
 }

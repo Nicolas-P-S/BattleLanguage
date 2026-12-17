@@ -1,3 +1,3 @@
-// Sintaticamente válido; a Pessoa 2 (semântica) deve barrar: 2º argumento deve ser int
-personagem("Mago", 80);
-curar("Mago", "muito");
+// Sintaticamente válido; a semântica deve barrar: 2º argumento deve ser int.
+character("Mage", 80);
+heal("Mage", "a lot");

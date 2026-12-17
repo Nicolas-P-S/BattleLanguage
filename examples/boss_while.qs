@@ -1,12 +1,13 @@
-personagem("Guerreiro", 100);
-personagem("Dragão", 150);
-int turno = 1;
+character("Warrior", 100);
+character("Dragon", 150);
+player("Warrior");
+int turn = 1;
 
-while (vida("Dragão") > 0) {
-    atacar("Guerreiro", "Dragão", 15 + turno * 2, 1.5);
-    log_batalha("Guerreiro ataca!", turno);
-    if (vida("Guerreiro") < 40) {
-        curar("Guerreiro", 30);
+while (health("Dragon") > 0) {
+    attack("Warrior", "Dragon", 15 + turn * 2, 1.5);
+    log_battle("The Warrior attacks!", turn);
+    if (health("Warrior") < 40) {
+        heal("Warrior", 30);
     }
-    turno = turno + 1;
+    turn = turn + 1;
 }

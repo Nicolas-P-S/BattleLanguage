@@ -18,7 +18,7 @@ public class CompileError extends RuntimeException {
     public int line()     { return line; }
     public int col()      { return col; }
 
-    /** Ex: "[Semântico] linha 8, coluna 1: curar: argumento 2 (quantidade) deve ser int, mas recebeu string" */
+    /** Ex: "[Semântico] linha 8, coluna 1: heal: argumento 2 (amount) deve ser int, mas recebeu string" */
     public String formatted() {
         return "[" + phase + "] linha " + line + ", coluna " + col + ": " + getMessage();
     }
