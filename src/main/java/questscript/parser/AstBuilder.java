@@ -3,6 +3,7 @@ package questscript.parser;
 import org.antlr.v4.runtime.ParserRuleContext;
 import org.antlr.v4.runtime.Token;
 import questscript.ast.Ast.*;
+import questscript.ast.Type;
 
 import java.util.List;
 
@@ -29,7 +30,7 @@ public final class AstBuilder extends QuestScriptBaseVisitor<Object> {
     }
 
     @Override public Object visitDeclaration(QuestScriptParser.DeclarationContext c) {
-        return new VarDecl(line(c), col(c), c.type().getText(), c.ID().getText(), expr(c.expr()));
+        return new VarDecl(line(c), col(c), Type.fromKeyword(c.type().getText()), c.ID().getText(), expr(c.expr()));
     }
 
     @Override public Object visitAssignment(QuestScriptParser.AssignmentContext c) {
