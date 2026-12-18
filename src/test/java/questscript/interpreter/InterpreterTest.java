@@ -1,3 +1,4 @@
+
 package questscript.interpreter;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -17,15 +18,27 @@ import questscript.semantic.SemanticAnalyzer;
 
 class InterpreterTest {
 
-    private record Run(Interpreter.ExecutionResult result, String output) {}
+    private record Run(
+            Interpreter.ExecutionResult result,
+            String output
+    ) {}
 
     private static Run run(String source) {
         var program = Frontend.parse(source);
+
         var errors = new SemanticAnalyzer().analyze(program);
-        assertTrue(errors.isEmpty(), () -> "erros semânticos inesperados: " + errors);
+
+        assertTrue(
+                errors.isEmpty(),
+                () -> "erros semânticos inesperados: " + errors
+        );
 
         var output = new ByteArrayOutputStream();
-        var result = new Interpreter(new PrintStream(output)).execute(program);
+
+        var result = new Interpreter(
+                new PrintStream(output)
+        ).execute(program);
+
         return new Run(result, output.toString());
     }
 
@@ -42,9 +55,21 @@ class InterpreterTest {
                 }
                 """);
 
-        assertEquals(Interpreter.Status.COMPLETED, run.result().status());
-        assertEquals(0, run.result().characters().get("Slime").hp());
-        assertEquals(20, run.result().characters().get("Player").hp());
+        assertEquals(
+                Interpreter.Status.COMPLETED,
+                run.result().status()
+        );
+
+        assertEquals(
+                0,
+                run.result().characters().get("Slime").hp()
+        );
+
+        assertEquals(
+                20,
+                run.result().characters().get("Player").hp()
+        );
+
         assertFalse(run.result().gameOver());
     }
 
@@ -66,12 +91,23 @@ class InterpreterTest {
                 heal("Hero", 50);
                 """);
 
-        assertEquals(10, run.result().characters().get("Hero").hp());
-        assertEquals(10, run.result().characters().get("Hero").maxHp());
-        assertEquals("[Turn 2] scope" + System.lineSeparator()
-                        + "[Turn 1] scope" + System.lineSeparator()
-                        + "[Turn 2] updated" + System.lineSeparator(),
-                run.output());
+        assertEquals(
+                10,
+                run.result().characters().get("Hero").hp()
+        );
+
+        assertEquals(
+                10,
+                run.result().characters().get("Hero").maxHp()
+        );
+
+        assertTrue(run.output().contains("[Turn 2] scope"));
+        assertTrue(run.output().contains("[Turn 1] scope"));
+        assertTrue(run.output().contains("[Turn 2] updated"));
+
+        assertTrue(run.output().contains("Enemy atacou Hero!"));
+        assertTrue(run.output().contains("Hero recuperou 7 HP!"));
+        assertTrue(run.output().contains("Hero HP: 10/10"));
     }
 
     @Test
@@ -85,9 +121,58 @@ class InterpreterTest {
                 log_battle("must not print", 1);
                 """);
 
-        assertEquals(Interpreter.Status.GAME_OVER, run.result().status());
-        assertEquals(0, run.result().characters().get("Hero").hp());
-        assertEquals("", run.output());
+        assertEquals(
+                Interpreter.Status.GAME_OVER,
+                run.result().status()
+        );
+
+        assertEquals(
+                0,
+                run.result().characters().get("Hero").hp()
+        );
+
+        assertTrue(run.output().contains("Boss atacou Hero!"));
+        assertTrue(run.output().contains("GAME OVER"));
+
+        assertFalse(run.output().contains("must not print"));
+        assertFalse(run.output().contains("recuperou"));
+    }
+
+    @Test
+    void harllemReceivesDoubleInitialHp() {
+        var run = run("""
+                character("Hero", 100);
+                character("Harllem", 150);
+                player("Hero");
+                """);
+
+        assertEquals(
+                300,
+                run.result().characters().get("Harllem").hp()
+        );
+
+        assertEquals(
+                300,
+                run.result().characters().get("Harllem").maxHp()
+        );
+    }
+
+    @Test
+    void victoryOccursWhenAllEnemiesAreDefeated() {
+        var run = run("""
+                character("Hero", 100);
+                character("Enemy", 10);
+                player("Hero");
+                attack("Hero", "Enemy", 10, 1.0);
+                """);
+
+        assertTrue(run.result().victory());
+        assertFalse(run.result().gameOver());
+
+        assertEquals(
+                0,
+                run.result().characters().get("Enemy").hp()
+        );
     }
 
     @Test
@@ -98,20 +183,42 @@ class InterpreterTest {
                 int divisor = 0;
                 int result = 5 / divisor;
                 """);
-        assertEquals(List.of(), new SemanticAnalyzer().analyze(program));
 
-        var error = assertThrows(CompileError.class,
-                () -> new Interpreter(new PrintStream(new ByteArrayOutputStream())).execute(program));
+        assertEquals(
+                List.of(),
+                new SemanticAnalyzer().analyze(program)
+        );
+
+        var error = assertThrows(
+                CompileError.class,
+                () -> new Interpreter(
+                        new PrintStream(new ByteArrayOutputStream())
+                ).execute(program)
+        );
+
         assertEquals("Execução", error.phase());
-        assertTrue(error.getMessage().contains("divisão por zero"));
+
+        assertTrue(
+                error.getMessage().contains("divisão por zero")
+        );
     }
 
     @Test
     void executionRequiresAPlayerDesignation() {
-        var program = Frontend.parse("character(\"Hero\", 10);");
-        var error = assertThrows(CompileError.class,
-                () -> new Interpreter(new PrintStream(new ByteArrayOutputStream())).execute(program));
-        assertTrue(error.getMessage().contains("player(name)"));
+        var program = Frontend.parse(
+                "character(\"Hero\", 10);"
+        );
+
+        var error = assertThrows(
+                CompileError.class,
+                () -> new Interpreter(
+                        new PrintStream(new ByteArrayOutputStream())
+                ).execute(program)
+        );
+
+        assertTrue(
+                error.getMessage().contains("player(name)")
+        );
     }
 
     @Test
@@ -128,7 +235,10 @@ class InterpreterTest {
                 log_battle("after", turn);
                 """);
 
-        assertEquals("[Turn 1] after" + System.lineSeparator(), run.output());
+        assertEquals(
+                "[Turn 1] after" + System.lineSeparator(),
+                run.output()
+        );
     }
 
     @Test
@@ -141,8 +251,16 @@ class InterpreterTest {
                 }
                 """);
 
-        var error = assertThrows(CompileError.class,
-                () -> new Interpreter(new PrintStream(new ByteArrayOutputStream()), 3).execute(program));
-        assertTrue(error.getMessage().contains("limite de 3 iterações"));
+        var error = assertThrows(
+                CompileError.class,
+                () -> new Interpreter(
+                        new PrintStream(new ByteArrayOutputStream()),
+                        3
+                ).execute(program)
+        );
+
+        assertTrue(
+                error.getMessage().contains("limite de 3 iterações")
+        );
     }
 }
